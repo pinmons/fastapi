@@ -1,60 +1,24 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-import openpyxl
-import os
 
 nombreinge = "inge kiwi"
 app = FastAPI()
 
-ARCHIVO = "productos.xlsx"
-
-def inicializar_excel():
-    if not os.path.exists(ARCHIVO):
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = "Productos"
-        ws.append(["codigo", "nombre", "valor", "existencias"])
-        # Datos iniciales
-        ws.append([1, "Esfero",   3500, 15])
-        ws.append([2, "Lapiz",    1000, 20])
-        ws.append([3, "Borrador", 500,  30])
-        wb.save(ARCHIVO)
-
-def leer_productos():
-    wb = openpyxl.load_workbook(ARCHIVO)
-    ws = wb.active
-    productos = []
-    for row in ws.iter_rows(min_row=2, values_only=True):
-        if row[0] is not None:
-            productos.append({
-                "codigo":      row[0],
-                "nombre":      row[1],
-                "valor":       row[2],
-                "existencias": row[3]
-            })
-    return productos
-
-def guardar_productos(productos):
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Productos"
-    ws.append(["codigo", "nombre", "valor", "existencias"])
-    for p in productos:
-        ws.append([p["codigo"], p["nombre"], p["valor"], p["existencias"]])
-    wb.save(ARCHIVO)
-
-def get_siguiente_codigo():
-    productos = leer_productos()
-    if not productos:
-        return 1
-    return max(p["codigo"] for p in productos) + 1
-
-inicializar_excel()
+productos = [
+    {"codigo": 1, "nombre": "Esfero",   "valor": 3500, "existencias": 15},
+    {"codigo": 2, "nombre": "Lapiz",    "valor": 1000, "existencias": 20},
+    {"codigo": 3, "nombre": "Borrador", "valor": 500,  "existencias": 30},
+]
 
 class Producto(BaseModel):
     nombre: str
     valor: float
     existencias: int
+
+def get_siguiente_codigo():
+    if not productos:
+        return 1
+    return max(p["codigo"] for p in productos) + 1
 
 @app.get("/")
 def mensaje():
@@ -66,24 +30,26 @@ def mensaje3(edad: int, nombre: str):
 
 @app.get("/productos")
 def listProductos():
-    return leer_productos()
+    return productos
 
+# ✅ V1: código mayor a cero | V2: mensaje si no existe
 @app.get("/productos/{code}")
 def searchProductos(code: int):
     if code <= 0:
         raise HTTPException(status_code=400, detail="El código debe ser mayor a cero")
-    for product in leer_productos():
+    for product in productos:
         if product["codigo"] == code:
             return product
     raise HTTPException(status_code=404, detail=f"No existe producto con código {code}")
 
 @app.get("/productos/buscar/")
 def searchProductos2(nom: str):
-    for product in leer_productos():
+    for product in productos:
         if product["nombre"] == nom:
             return product
     raise HTTPException(status_code=404, detail=f"No existe producto con nombre '{nom}'")
 
+# ✅ V3: código consecutivo automático | V4: valor y existencias > 0
 @app.post("/productos")
 def crearProducto(producto: Producto):
     if producto.valor <= 0:
@@ -93,21 +59,19 @@ def crearProducto(producto: Producto):
 
     nuevo_codigo = get_siguiente_codigo()
     nuevo = {
-        "codigo":      nuevo_codigo,
-        "nombre":      producto.nombre,
-        "valor":       producto.valor,
+        "codigo": nuevo_codigo,
+        "nombre": producto.nombre,
+        "valor": producto.valor,
         "existencias": producto.existencias
     }
-    productos = leer_productos()
     productos.append(nuevo)
-    guardar_productos(productos)
-
     return {
         "mensaje": f"Producto creado con código {nuevo_codigo}",
         "producto_creado": nuevo,
-        "productos": leer_productos()
+        "productos": productos
     }
 
+# ✅ V5: error si no existe | V6: valor y existencias > 0 | V7: antes y después
 @app.put("/producto/{code}")
 def actualizarProducto(code: int, producto: Producto):
     if producto.valor <= 0:
@@ -115,36 +79,33 @@ def actualizarProducto(code: int, producto: Producto):
     if producto.existencias <= 0:
         raise HTTPException(status_code=400, detail="Las existencias deben ser mayores a cero")
 
-    productos = leer_productos()
     for prod in productos:
         if prod["codigo"] == code:
             antes = prod.copy()
-            prod["nombre"]      = producto.nombre
-            prod["valor"]       = producto.valor
+            prod["nombre"] = producto.nombre
+            prod["valor"] = producto.valor
             prod["existencias"] = producto.existencias
             despues = prod.copy()
-            guardar_productos(productos)
             return {
                 "mensaje": "Producto actualizado",
-                "antes":    antes,
-                "despues":  despues,
-                "productos": leer_productos()
+                "antes": antes,
+                "despues": despues,
+                "productos": productos
             }
 
     raise HTTPException(status_code=404, detail=f"No existe producto con código {code}")
 
+# ✅ V8: error si no existe | muestra el producto eliminado
 @app.delete("/producto/{code}")
 def deleteProducto(code: int):
-    productos = leer_productos()
     for prod in productos:
         if prod["codigo"] == code:
             eliminado = prod.copy()
             productos.remove(prod)
-            guardar_productos(productos)
             return {
                 "mensaje": "Producto eliminado correctamente",
                 "producto_eliminado": eliminado,
-                "productos": leer_productos()
+                "productos": productos
             }
 
     raise HTTPException(status_code=404, detail=f"No existe producto con código {code}")
