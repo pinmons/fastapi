@@ -32,7 +32,6 @@ def mensaje3(edad: int, nombre: str):
 def listProductos():
     return productos
 
-# ✅ V1: código mayor a cero | V2: mensaje si no existe
 @app.get("/productos/{code}")
 def searchProductos(code: int):
     if code <= 0:
@@ -49,7 +48,6 @@ def searchProductos2(nom: str):
             return product
     raise HTTPException(status_code=404, detail=f"No existe producto con nombre '{nom}'")
 
-# ✅ V3: código consecutivo automático | V4: valor y existencias > 0
 @app.post("/productos")
 def crearProducto(producto: Producto):
     if producto.valor <= 0:
@@ -71,7 +69,6 @@ def crearProducto(producto: Producto):
         "productos": productos
     }
 
-# ✅ V5: error si no existe | V6: valor y existencias > 0 | V7: antes y después
 @app.put("/producto/{code}")
 def actualizarProducto(code: int, producto: Producto):
     if producto.valor <= 0:
@@ -95,7 +92,6 @@ def actualizarProducto(code: int, producto: Producto):
 
     raise HTTPException(status_code=404, detail=f"No existe producto con código {code}")
 
-# ✅ V8: error si no existe | muestra el producto eliminado
 @app.delete("/producto/{code}")
 def deleteProducto(code: int):
     for prod in productos:
